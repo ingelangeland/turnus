@@ -10,13 +10,16 @@ android {
         versionName '1.4'
     }
     // Samme nøkkel må brukes på alle versjoner, ellers kan ikke appen oppdateres.
-    // Filen ligger ikke i git: ta sikkerhetskopi av android/keystore/turnus.keystore.
+    // Nøkkel og passord ligger bare lokalt i android/keystore/ (ikke i git) – ta sikkerhetskopi av hele mappen.
+    def ksProps = new Properties()
+    def ksFile = rootProject.file('keystore/keystore.properties')
+    if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
     signingConfigs {
         release {
-            storeFile file('../keystore/turnus.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+            storeFile rootProject.file('keystore/turnus.keystore')
+            storePassword ksProps['storePassword']
+            keyAlias ksProps['keyAlias']
+            keyPassword ksProps['keyPassword']
         }
     }
     buildTypes {

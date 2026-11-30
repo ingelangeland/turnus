@@ -140,7 +140,8 @@ public class MainActivity extends Activity {
                     if (assets != null) {
                         for (int i = 0; i < assets.length(); i++) {
                             JSONObject a = assets.getJSONObject(i);
-                            if (a.optString("name").toLowerCase().endsWith(".apk")) {
+                            if (a.optString("name").toLowerCase().endsWith(".apk")
+                                    && a.optString("browser_download_url").startsWith("https://github.com/" + REPO + "/")) {
                                 url = a.optString("browser_download_url");
                                 break;
                             }
@@ -161,6 +162,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void install(String url) {
+            // Last bare ned fra utgivelsene i vårt eget repo, over https.
+            if (url == null || !url.startsWith("https://github.com/" + REPO + "/releases/download/")) {
+                state("error", "Ugyldig nedlastingsadresse.");
+                return;
+            }
             if (!getPackageManager().canRequestPackageInstalls()) {
                 runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + getPackageName()))));
