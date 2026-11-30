@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'no.turnus.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'no.turnus.app'
+        minSdk 28
+        targetSdk 34
+        versionCode 5
+        versionName '1.4'
+    }
+    // Samme nøkkel må brukes på alle versjoner, ellers kan ikke appen oppdateres.
+    // Filen ligger ikke i git: ta sikkerhetskopi av android/keystore/turnus.keystore.
+    signingConfigs {
+        release {
+            storeFile file('../keystore/turnus.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.release }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

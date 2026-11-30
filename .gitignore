@@ -1,0 +1,11 @@
+# Bygg og lokale filer
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+
+# Signeringsnøkkelen skal aldri publiseres
+android/keystore/
+*.keystore
+*.jks

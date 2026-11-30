@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turnus</title>
+<style>
+/* Layout: én kolonne — status øverst, kommende turer, deretter året som rutenett av månedskort */
+:root{
+  --bg:#F1F3F7; --surface:#FFFFFF; --ink:#132033; --muted:#5F6C7F; --line:#E1E5EC;
+  --work:#EA641A; --work-ink:#FFFFFF; --work-deep:#B84A0C; --work-soft:#FCE6D7;
+  --home:#D9E0EA; --red:#D0343B; --focus:#2457D6; --shade:rgba(19,32,51,.45);
+  --font: system-ui, "Roboto", "Segoe UI", sans-serif;
+  --display: "sans-serif-condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0D131C; --surface:#151D29; --ink:#E7ECF3; --muted:#8B98AA; --line:#232E3E;
+  --work:#F2752C; --work-ink:#1A0D04; --work-deep:#FFB07D; --work-soft:#3A2517;
+  --home:#2A3546; --red:#FF6B70; --focus:#7EA2FF; --shade:rgba(0,0,0,.6); color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0D131C; --surface:#151D29; --ink:#E7ECF3; --muted:#8B98AA; --line:#232E3E;
+  --work:#F2752C; --work-ink:#1A0D04; --work-deep:#FFB07D; --work-soft:#3A2517;
+  --home:#2A3546; --red:#FF6B70; --focus:#7EA2FF; --shade:rgba(0,0,0,.6); color-scheme:dark }
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);-webkit-tap-highlight-color:transparent;
+  padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px));padding-block:12px 40px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Topp */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font:700 22px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.brand i{width:12px;height:12px;border-radius:3px;background:var(--work);display:inline-block}
+.iconbtn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+.iconbtn svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Status */
+.hero{background:var(--surface);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px;border:1px solid var(--line)}
+.hero.on{background:var(--work);color:var(--work-ink);border-color:transparent}
+.hero-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75;font-weight:600}
+.state{font:700 40px/1 var(--display);text-transform:uppercase;letter-spacing:.01em;margin-top:4px}
+.sub{margin-top:6px;opacity:.85}
+.count{text-align:right}
+.count b{display:block;font:700 56px/0.9 var(--display)}
+.count span{font-size:12px;opacity:.8}
+.cycle{position:relative;height:10px;border-radius:5px;display:flex;overflow:visible}
+.cycle .a{background:var(--work);border-radius:5px 0 0 5px}
+.cycle .b{background:var(--home);border-radius:0 5px 5px 0;flex:1}
+.hero.on .cycle .a{background:var(--work-ink);opacity:.9}
+.hero.on .cycle .b{background:var(--work-ink);opacity:.3}
+.cycle .mk{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.hero.on .cycle .mk{background:var(--work-ink);box-shadow:0 0 0 2px var(--work)}
+.cycle-l{display:flex;justify-content:space-between;font-size:12px;opacity:.75}
+
+/* Kommende turer */
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sec-h h2{margin:0;font:700 17px/1.2 var(--display);text-transform:uppercase;letter-spacing:.04em}
+.sec-h small{color:var(--muted)}
+.trips{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:2px 12px}
+.trip{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:14px}
+.trip + .trip{border-top:1px solid var(--line)}
+.trip .d{font-weight:600;white-space:nowrap}
+.trip .w{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.pill{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--work-soft);color:var(--work-deep);white-space:nowrap}
+.pill.now{background:var(--work);color:var(--work-ink)}
+
+/* År */
+.yearbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ynav{display:flex;align-items:center;gap:6px}
+.ynav .y{font:700 26px/1 var(--display);min-width:70px;text-align:center}
+.ghost{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:340px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left;display:block;width:100%;min-width:0}
+.stat b{display:block;font:700 26px/1.1 var(--display)}
+.stat span{font-size:11px;line-height:1.25;color:var(--muted);display:block}
+.stat.hol b{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+
+.months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:640px){.months{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:900px){.months{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.month{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 8px 8px;min-width:0}
+.month.cur{border-color:var(--ink)}
+.mh{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 6px}
+.mh b{font:700 15px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+.mh span{font-size:11px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:3px}
+.wd{font-size:10px;color:var(--muted);text-align:center;padding-bottom:2px;font-weight:600}
+.d{position:relative;height:24px;display:grid;place-items:center;font-size:12px;border:0;background:none;padding:0;border-radius:0;font-variant-numeric:tabular-nums}
+.d.we{color:var(--muted)}
+.d.hol{color:var(--red);font-weight:700}
+.d.on{background:var(--work);color:var(--work-ink);font-weight:600}
+.d.on.l{border-top-left-radius:7px;border-bottom-left-radius:7px}
+.d.on.r{border-top-right-radius:7px;border-bottom-right-radius:7px}
+.d.on.hol span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--surface);color:var(--red);font-weight:700}
+.d.trav::after{content:"";position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+.d.today{box-shadow:inset 0 0 0 2px var(--ink);border-radius:7px}
+.d.on.today{box-shadow:inset 0 0 0 2px var(--work-ink), 0 0 0 2px var(--ink)}
+
+/* Dagdetalj */
+.toast{position:fixed;left:0;right:0;bottom:0;padding:0 max(16px, env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px, env(safe-area-inset-right,0px));z-index:20;pointer-events:none}
+.toast-in{pointer-events:auto;max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast-in .dot{width:12px;height:12px;border-radius:4px;flex:none}
+.toast-in b{display:block}
+.toast-in small{opacity:.75}
+.toast-in button{margin-left:auto;background:none;border:0;color:inherit;font-size:22px;line-height:1;padding:4px 6px}
+
+/* Innstillinger */
+.sheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:var(--shade)}
+.panel{background:var(--surface);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:20px max(18px, env(safe-area-inset-left,0px)) calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;max-height:92vh;overflow:auto}
+.panel h3{margin:0;font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.03em}
+.panel label.t{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 4px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.chip b{font:700 20px/1 var(--display)}
+.chip small{font-size:11px;color:var(--muted)}
+.chip[aria-pressed="true"]{border-color:var(--work);background:var(--work-soft)}
+.chip[aria-pressed="true"] small{color:var(--work-deep)}
+.custom{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.field input{font:600 17px var(--font);color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;min-width:0}
+.help{font-size:13px;color:var(--muted);margin:6px 0 0}
+.summary{background:var(--bg);border-radius:12px;padding:12px;font-size:14px}
+.primary{background:var(--work);color:var(--work-ink);border:0;border-radius:14px;padding:14px;font-weight:700;font-size:16px}
+.err{color:var(--red);font-size:13px;margin:0}
+
+/* Oppdatering */
+.update{display:flex;align-items:center;gap:12px;background:var(--surface);border:1.5px solid var(--focus);border-radius:14px;padding:10px 12px}
+.update div{min-width:0;flex:1}
+.update b{display:block}
+.update small{color:var(--muted);display:block}
+.update button,.about button{background:var(--focus);color:var(--bg);border:0;border-radius:10px;padding:9px 14px;font-weight:700;white-space:nowrap}
+.update button:disabled{opacity:.5}
+.about{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;font-size:14px;color:var(--muted)}
+.about button{background:var(--bg);color:var(--ink);border:1.5px solid var(--line)}
+.about small{flex-basis:100%}
+@media (prefers-reduced-motion:no-preference){.panel{animation:up .22s ease-out}.toast-in{animation:up .18s ease-out}}
+@keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><i></i>Turnus</div>
+    <button class="iconbtn" id="openSettings" aria-label="Innstillinger">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <div class="update" id="upd" hidden>
+    <div><b id="updTitle">Ny versjon</b><small id="updText"></small></div>
+    <button id="updBtn">Oppdater</button>
+  </div>
+
+  <section class="hero" id="hero"></section>
+
+  <section>
+    <div class="sec-h"><h2>Kommende turer</h2><small id="rotLabel"></small></div>
+    <div class="trips" id="trips" style="margin-top:8px"></div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <div class="yearbar">
+      <div class="ynav">
+        <button class="iconbtn" id="prevY" aria-label="Forrige år"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div class="y num" id="yearLbl"></div>
+        <button class="iconbtn" id="nextY" aria-label="Neste år"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <button class="ghost" id="thisY">I dag</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--work)"></i>På jobb</span>
+      <span><i class="sw" style="background:var(--work);display:grid;place-items:center"><i style="width:4px;height:4px;border-radius:50%;background:var(--work-ink)"></i></i>Reisedag</span>
+      <span><i class="sw" style="box-shadow:inset 0 0 0 2px var(--ink)"></i>I dag</span>
+      <span><b style="color:var(--red)">17</b> Helligdag</span>
+      <span><i class="sw" style="background:var(--work);display:grid;place-items:center"><i style="width:9px;height:9px;border-radius:50%;background:var(--surface)"></i></i>Helligdag på jobb</span>
+    </div>
+    <div class="months" id="months"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast" hidden><div class="toast-in" id="toastIn"></div></div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h3 id="sheetTitle">Din rotasjon</h3>
+    <div>
+      <label class="t">Rotasjon (på / fri)</label>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="custom" id="customBox" hidden>
+      <label class="field">Dager på jobb<input id="cOn" type="number" min="1" max="120" inputmode="numeric"></label>
+      <label class="field">Dager fri<input id="cOff" type="number" min="1" max="200" inputmode="numeric"></label>
+    </div>
+    <div>
+      <label class="t" for="startIn">Reisedag (start på tur)</label>
+      <label class="field"><input id="startIn" type="date"></label>
+      <p class="help">Velg dagen du reiser ut. Den teller som dag 1 av perioden på jobb, og rotasjonen gjentas fremover og bakover fra den.</p>
+    </div>
+    <div class="summary" id="summary"></div>
+    <p class="err" id="err" hidden></p>
+    <button class="primary" id="save">Lagre</button>
+    <div class="about" id="about" hidden>
+      <span>Turnus versjon <b id="verLbl"></b></span>
+      <button id="checkBtn">Se etter oppdatering</button>
+      <small id="updStatus"></small>
+    </div>
+  </div>
+</div>
+
+<script>
+const MS = 86400000;
+const MND = ['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
+const MNK = ['jan','feb','mar','apr','mai','jun','jul','aug','sep','okt','nov','des'];
+const DAG = ['man','tir','ons','tor','fre','lør','søn'];
+const DAGL = ['mandag','tirsdag','onsdag','torsdag','fredag','lørdag','søndag'];
+const PRESETS = [
+  // Utreise og hjemreise er samme ukedag, så 2 uker på = 15 kalenderdager (syklusen er fortsatt 6 / 5 uker)
+  {id:'2-4', on:15, off:27, label:'2/4', sub:'uker'},
+  {id:'2-3', on:15, off:20, label:'2/3', sub:'uker'},
+  {id:'custom', label:'Egen', sub:'velg dager'}
+];
+const KEY = 'turnus.v1';
+
+const dn = (y,m,d) => Math.round(Date.UTC(y,m,d) / MS);
+const fromDn = n => { const t = new Date(n*MS); return {y:t.getUTCFullYear(), m:t.getUTCMonth(), d:t.getUTCDate(), w:(t.getUTCDay()+6)%7}; };
+const parseISO = s => { const p = String(s||'').split('-').map(Number); return (p.length===3 && p.every(Number.isFinite)) ? dn(p[0],p[1]-1,p[2]) : null; };
+const toISO = n => { const f = fromDn(n); return f.y+'-'+String(f.m+1).padStart(2,'0')+'-'+String(f.d).padStart(2,'0'); };
+const todayDn = () => { const t = new Date(); return dn(t.getFullYear(), t.getMonth(), t.getDate()); };
+const fmt = n => { const f = fromDn(n); return DAG[f.w]+' '+f.d+'. '+MNK[f.m]; };
+const fmtLong = n => { const f = fromDn(n); return DAGL[f.w]+' '+f.d+'. '+MND[f.m]+' '+f.y; };
+function isoWeek(n){ const f = fromDn(n); const th = n - f.w + 3; const ty = fromDn(th).y; return Math.floor((th - dn(ty,0,1))/7) + 1; }
+const days = n => n===0 ? 'i dag' : n===1 ? 'i morgen' : 'om '+n+' dager';
+
+function easter(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+    h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  const mo=Math.floor((h+l-7*m+114)/31), da=((h+l-7*m+114)%31)+1; return dn(y,mo-1,da);
+}
+const holCache = {};
+function holidays(y){
+  if (holCache[y]) return holCache[y];
+  const e = easter(y), h = {};
+  [[dn(y,0,1),'1. nyttårsdag'],[e-3,'Skjærtorsdag'],[e-2,'Langfredag'],[e,'1. påskedag'],[e+1,'2. påskedag'],
+   [dn(y,4,1),'Arbeidernes dag'],[dn(y,4,17),'Grunnlovsdag'],[e+39,'Kristi himmelfartsdag'],
+   [e+49,'1. pinsedag'],[e+50,'2. pinsedag'],[dn(y,11,25),'1. juledag'],[dn(y,11,26),'2. juledag']]
+    .forEach(([n,name]) => h[n] = h[n] ? h[n]+' og '+name : name);
+  return holCache[y] = h;
+}
+
+// ---- tilstand ----
+let S = {preset:'2-4', on:15, off:27, start:null};
+let firstRun = true;
+try { const raw = localStorage.getItem(KEY); if (raw) { const v = JSON.parse(raw); if (v && v.on>0 && v.off>0 && parseISO(v.start)!==null) { S = v; firstRun = false; } } } catch(e) {}
+if (!S.start) S.start = toISO(todayDn());
+{ // oppdater lagrede forhåndsvalg; et valg som ikke finnes lenger blir "Egen" med samme dager
+  const p = PRESETS.find(p => p.id===S.preset);
+  if (!p) S.preset = 'custom'; else if (p.on) { S.on = p.on; S.off = p.off; }
+}
+let viewYear = fromDn(todayDn()).y;
+
+function info(n){
+  const L = S.on + S.off, start = parseISO(S.start);
+  const idx = (((n - start) % L) + L) % L, on = idx < S.on;
+  return {idx, on, out: idx===0, home: idx===S.on-1, L};
+}
+
+// ---- status ----
+function renderHero(){
+  const t = todayDn(), i = info(t), el = document.getElementById('hero');
+  let eyebrow, state, sub, n, nLbl;
+  if (i.on){
+    const homeIn = S.on-1-i.idx;
+    eyebrow = i.out ? 'Reisedag ut' : (i.home ? 'Reisedag hjem' : 'Dag '+(i.idx+1)+' av '+S.on);
+    state = 'På jobb';
+    sub = 'Hjemreise '+fmt(t+homeIn)+' · '+days(homeIn);
+    n = homeIn; nLbl = homeIn===1 ? 'dag til hjemreise' : 'dager til hjemreise';
+  } else {
+    const outIn = i.L - i.idx;
+    eyebrow = 'Fridag '+(i.idx-S.on+1)+' av '+S.off;
+    state = 'Hjemme';
+    sub = 'Neste avreise '+fmt(t+outIn)+' · '+days(outIn);
+    n = outIn; nLbl = outIn===1 ? 'dag til avreise' : 'dager til avreise';
+  }
+  el.className = 'hero' + (i.on ? ' on' : '');
+  el.innerHTML =
+    '<div class="hero-row"><div><div class="eyebrow">'+eyebrow+'</div><div class="state">'+state+'</div><div class="sub">'+sub+'</div></div>'+
+    '<div class="count num"><b>'+n+'</b><span>'+nLbl+'</span></div></div>'+
+    '<div><div class="cycle"><div class="a" style="width:'+(S.on/i.L*100)+'%"></div><div class="b"></div>'+
+    '<div class="mk" style="left:'+((i.idx+0.5)/i.L*100)+'%"></div></div>'+
+    '<div class="cycle-l" style="margin-top:8px"><span>'+S.on+' dager på</span><span>'+S.off+' dager fri</span></div></div>';
+}
+
+function rotationName(){
+  const p = PRESETS.find(p => p.id===S.preset && p.on===S.on && p.off===S.off);
+  return p ? 'Rotasjon '+p.label : S.on+' på / '+S.off+' fri';
+}
+
+function renderTrips(){
+  const t = todayDn(), i = info(t);
+  let s = i.on ? t - i.idx : t + (i.L - i.idx);
+  const out = [];
+  for (let k=0; k<3; k++, s+=i.L){
+    const e = s + S.on - 1, w1 = isoWeek(s), w2 = isoWeek(e);
+    const now = t>=s && t<=e;
+    out.push('<div class="trip"><span class="d num">'+fmt(s)+' – '+fmt(e)+'</span>'+
+      '<span class="w">uke '+w1+(w1!==w2?'–'+w2:'')+(fromDn(s).y!==fromDn(t).y?' · '+fromDn(s).y:'')+'</span>'+
+      '<span class="pill'+(now?' now':'')+'">'+(now ? 'Nå' : days(s-t))+'</span></div>');
+  }
+  document.getElementById('trips').innerHTML = out.join('');
+  document.getElementById('rotLabel').textContent = rotationName();
+}
+
+// ---- år ----
+function renderYear(){
+  const y = viewYear, t = todayDn(), tf = fromDn(t), hol = holidays(y);
+  document.getElementById('yearLbl').textContent = y;
+  document.getElementById('thisY').hidden = (y === tf.y);
+  let onDays = 0, trips = 0, total = dn(y+1,0,1) - dn(y,0,1);
+  holOnWork = [];
+  const html = [];
+  for (let m=0; m<12; m++){
+    const first = dn(y,m,1), len = dn(y,m+1,1) - first, offset = fromDn(first).w;
+    let monthOn = 0, cells = '';
+    for (let k=0; k<offset; k++) cells += '<span></span>';
+    for (let d=0; d<len; d++){
+      const n = first + d, i = info(n), w = (offset + d) % 7;
+      const cls = ['d'];
+      if (w>=5) cls.push('we');
+      if (hol[n]) cls.push('hol');
+      if (i.on){
+        cls.push('on'); monthOn++; onDays++;
+        if (i.out || w===0 || d===0) cls.push('l');
+        if (i.home || w===6 || d===len-1) cls.push('r');
+        if (i.out || i.home) cls.push('trav');
+        if (hol[n]) holOnWork.push(n);
+      }
+      if (i.out) trips++;
+      if (n===t) cls.push('today');
+      cells += '<button class="'+cls.join(' ')+'" data-n="'+n+'">'+(i.on && hol[n] ? '<span>'+(d+1)+'</span>' : (d+1))+'</button>';
+    }
+    const cur = (y===tf.y && m===tf.m);
+    html.push('<div class="month'+(cur?' cur':'')+'"><div class="mh"><b>'+MND[m]+'</b><span class="num">'+monthOn+' d jobb</span></div>'+
+      '<div class="grid">'+['M','T','O','T','F','L','S'].map(x=>'<span class="wd">'+x+'</span>').join('')+cells+'</div></div>');
+  }
+  document.getElementById('months').innerHTML = html.join('');
+  document.getElementById('stats').innerHTML =
+    '<div class="stat"><b class="num">'+onDays+'</b><span>dager på jobb</span></div>'+
+    '<div class="stat"><b class="num">'+(total-onDays)+'</b><span>dager hjemme</span></div>'+
+    '<div class="stat"><b class="num">'+trips+'</b><span>turer ut</span></div>'+
+    '<button class="stat hol" id="holTile"><b class="num">'+holOnWork.length+'</b><span>helligdager på jobb</span></button>';
+  document.getElementById('holTile').onclick = showHolidays;
+}
+let holOnWork = [];
+function showHolidays(){
+  const y = viewYear, hol = holidays(y);
+  const list = holOnWork.length
+    ? holOnWork.map(n => { const f = fromDn(n); return f.d+'. '+MNK[f.m]+' '+hol[n]; }).join(' · ')
+    : 'Ingen helligdager faller på jobbdager i '+y+'.';
+  document.getElementById('toastIn').innerHTML =
+    '<i class="dot" style="background:var(--red)"></i><div><b>Helligdager på jobb i '+y+'</b><small>'+list+'</small></div>'+
+    '<button aria-label="Lukk" id="toastX">×</button>';
+  toast.hidden = false;
+  document.getElementById('toastX').onclick = () => toast.hidden = true;
+}
+
+// ---- dagdetalj ----
+const toast = document.getElementById('toast');
+function showDay(n){
+  const i = info(n), hol = holidays(fromDn(n).y)[n];
+  let line = i.on ? 'På jobb · dag '+(i.idx+1)+' av '+S.on : 'Hjemme · fridag '+(i.idx-S.on+1)+' av '+S.off;
+  if (i.out) line += ' · reiser ut'; else if (i.home) line += ' · reiser hjem';
+  document.getElementById('toastIn').innerHTML =
+    '<i class="dot" style="background:'+(i.on?'var(--work)':'var(--home)')+'"></i>'+
+    '<div><b>'+fmtLong(n)+'</b><small>'+line+' · uke '+isoWeek(n)+(hol?' · '+hol:'')+'</small></div>'+
+    '<button aria-label="Lukk" id="toastX">×</button>';
+  toast.hidden = false;
+  document.getElementById('toastX').onclick = () => toast.hidden = true;
+}
+document.getElementById('months').addEventListener('click', e => {
+  const b = e.target.closest('.d'); if (b) showDay(Number(b.dataset.n));
+});
+
+// ---- innstillinger ----
+const sheet = document.getElementById('sheet');
+let draft = null;
+function openSettings(){ draft = Object.assign({}, S); renderSheet(); sheet.hidden = false; }
+function closeSettings(){ sheet.hidden = true; }
+function renderSheet(){
+  document.getElementById('chips').innerHTML = PRESETS.map(p =>
+    '<button class="chip" data-id="'+p.id+'" aria-pressed="'+(draft.preset===p.id)+'"><b>'+p.label+'</b><small>'+p.sub+'</small></button>').join('');
+  const custom = draft.preset==='custom';
+  document.getElementById('customBox').hidden = !custom;
+  document.getElementById('cOn').value = draft.on;
+  document.getElementById('cOff').value = draft.off;
+  document.getElementById('startIn').value = draft.start;
+  updateSummary();
+}
+function updateSummary(){
+  const s = parseISO(draft.start), el = document.getElementById('summary');
+  if (s===null || !(draft.on>0) || !(draft.off>0)) { el.textContent = 'Fyll inn rotasjon og reisedag.'; return; }
+  el.innerHTML = '<b>'+draft.on+' dager på, '+draft.off+' dager fri.</b> Syklus på '+(draft.on+draft.off)+' dager.<br>'+
+    'Ut '+fmt(s)+', hjem '+fmt(s+draft.on-1)+', neste avreise '+fmt(s+draft.on+draft.off)+'.';
+}
+document.getElementById('chips').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const p = PRESETS.find(p => p.id===c.dataset.id);
+  draft.preset = p.id; if (p.on) { draft.on = p.on; draft.off = p.off; }
+  renderSheet();
+});
+document.getElementById('cOn').addEventListener('input', e => { draft.on = parseInt(e.target.value,10); updateSummary(); });
+document.getElementById('cOff').addEventListener('input', e => { draft.off = parseInt(e.target.value,10); updateSummary(); });
+document.getElementById('startIn').addEventListener('input', e => { draft.start = e.target.value; updateSummary(); });
+document.getElementById('save').addEventListener('click', () => {
+  const err = document.getElementById('err');
+  if (!(draft.on>=1 && draft.on<=120 && draft.off>=1 && draft.off<=200)) { err.textContent = 'Antall dager må være mellom 1 og 120 på, og 1 og 200 fri.'; err.hidden = false; return; }
+  if (parseISO(draft.start)===null) { err.textContent = 'Velg en reisedag.'; err.hidden = false; return; }
+  err.hidden = true;
+  S = {preset:draft.preset, on:draft.on, off:draft.off, start:draft.start};
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {}
+  closeSettings(); renderAll();
+});
+sheet.addEventListener('click', e => { if (e.target === sheet) closeSettings(); });
+document.getElementById('openSettings').addEventListener('click', openSettings);
+
+document.getElementById('prevY').addEventListener('click', () => { viewYear--; renderYear(); });
+document.getElementById('nextY').addEventListener('click', () => { viewYear++; renderYear(); });
+document.getElementById('thisY').addEventListener('click', () => { viewYear = fromDn(todayDn()).y; renderYear(); });
+
+// Sveip til venstre/høyre over månedene for å bytte år
+(() => {
+  const m = document.getElementById('months'); let x0 = null, y0 = 0;
+  m.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive:true});
+  m.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      viewYear += dx < 0 ? 1 : -1; renderYear();
+      document.querySelector('.yearbar').scrollIntoView({behavior:'smooth', block:'start'});
+    }
+  });
+})();
+
+// Android tilbake-knapp
+window.handleBack = () => {
+  if (!sheet.hidden) { closeSettings(); return true; }
+  if (!toast.hidden) { toast.hidden = true; return true; }
+  return false;
+};
+
+// ---- oppdatering fra GitHub (kun i Android-appen) ----
+let upd = null, manualCheck = false;
+const $ = id => document.getElementById(id);
+window.onUpdate = info => {
+  $('checkBtn').disabled = false;
+  if (info.error) { if (manualCheck) $('updStatus').textContent = info.error; manualCheck = false; return; }
+  upd = info;
+  if (info.available) {
+    $('updTitle').textContent = 'Ny versjon ' + info.latest + ' er klar';
+    $('updText').textContent = (info.notes || '').split('\n')[0].trim() || 'Last ned og installer med ett trykk.';
+    $('updBtn').disabled = false; $('updBtn').textContent = 'Oppdater';
+    $('upd').hidden = false;
+    $('updStatus').textContent = 'Versjon ' + info.latest + ' er tilgjengelig. Se banneret øverst.';
+  } else if (manualCheck) {
+    $('updStatus').textContent = 'Du har nyeste versjon.';
+  }
+  manualCheck = false;
+};
+window.onUpdateState = (st, v) => {
+  const btn = $('updBtn'), txt = $('updText');
+  if (st === 'progress') { btn.disabled = true; btn.textContent = v + ' %'; txt.textContent = 'Laster ned …'; }
+  else if (st === 'installing') { btn.textContent = 'Installerer'; txt.textContent = 'Bekreft installasjonen i vinduet som åpnes.'; }
+  else if (st === 'permission') { btn.disabled = false; txt.textContent = 'Slå på «Tillat fra denne kilden» for Turnus, gå tilbake og trykk Oppdater igjen.'; }
+  else if (st === 'error') { btn.disabled = false; btn.textContent = 'Prøv igjen'; txt.textContent = v; }
+};
+if (window.Android) {
+  $('about').hidden = false;
+  try { $('verLbl').textContent = Android.version(); } catch(e) {}
+  $('checkBtn').addEventListener('click', () => {
+    manualCheck = true; $('checkBtn').disabled = true; $('updStatus').textContent = 'Sjekker …'; Android.checkUpdate();
+  });
+  $('updBtn').addEventListener('click', () => {
+    if (!upd || !upd.url) return;
+    $('updBtn').disabled = true; $('updText').textContent = 'Starter nedlasting …'; Android.install(upd.url);
+  });
+  Android.checkUpdate();
+}
+
+function renderAll(){ renderHero(); renderTrips(); renderYear(); }
+renderAll();
+if (firstRun) openSettings();
+
+// Oppdater når appen åpnes igjen etter midnatt
+let lastDay = todayDn();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && todayDn()!==lastDay) { lastDay = todayDn(); renderAll(); } });
+</script>
+</body>
+</html>
