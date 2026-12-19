@@ -6,8 +6,8 @@ android {
         applicationId 'no.turnus.app'
         minSdk 28
         targetSdk 34
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
     }
     // Samme nøkkel må brukes på alle versjoner, ellers kan ikke appen oppdateres.
     // Nøkkel og passord ligger bare lokalt i android/keystore/ (ikke i git) – ta sikkerhetskopi av hele mappen.

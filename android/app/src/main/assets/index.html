@@ -86,6 +86,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
 .legend span{display:flex;align-items:center;gap:6px}
 .sw{width:14px;height:14px;border-radius:4px;display:inline-block}
 
+.yearclip{overflow:hidden;margin:-4px;padding:4px}
+.yearbody{display:flex;flex-direction:column;gap:12px;touch-action:pan-y;will-change:transform}
 .months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (min-width:640px){.months{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:900px){.months{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -178,6 +180,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
       </div>
       <button class="ghost" id="thisY">I dag</button>
     </div>
+    <div class="yearclip"><div class="yearbody" id="yearBody">
     <div class="stats" id="stats"></div>
     <div class="legend">
       <span><i class="sw" style="background:var(--work)"></i>På jobb</span>
@@ -187,6 +190,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-
       <span><i class="sw" style="background:var(--work);display:grid;place-items:center"><i style="width:9px;height:9px;border-radius:50%;background:var(--surface)"></i></i>Helligdag på jobb</span>
     </div>
     <div class="months" id="months"></div>
+    </div></div>
   </section>
 </div>
 
@@ -434,22 +438,67 @@ document.getElementById('save').addEventListener('click', () => {
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSettings(); });
 document.getElementById('openSettings').addEventListener('click', openSettings);
 
-document.getElementById('prevY').addEventListener('click', () => { viewYear--; renderYear(); });
-document.getElementById('nextY').addEventListener('click', () => { viewYear++; renderYear(); });
-document.getElementById('thisY').addEventListener('click', () => { viewYear = fromDn(todayDn()).y; renderYear(); });
+// ---- bytte år med skli-animasjon ----
+const yearBody = document.getElementById('yearBody');
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let sliding = false;
 
-// Sveip til venstre/høyre over månedene for å bytte år
+function setX(x, ms, ease){
+  yearBody.style.transition = ms ? 'transform '+ms+'ms '+(ease||'ease') : 'none';
+  yearBody.style.transform = x ? 'translateX('+x+'px)' : '';
+}
+
+// dir: +1 = neste år (sklir mot venstre), -1 = forrige år (sklir mot høyre)
+function goYear(target, dir){
+  if (sliding || target === viewYear) { setX(0, 200, 'ease-out'); return; }
+  if (reduceMotion) { viewYear = target; renderYear(); setX(0); return; }
+  sliding = true;
+  const w = yearBody.parentElement.clientWidth + 24;
+  setX(-dir * w, 220, 'cubic-bezier(.4,0,.8,.6)');              // gammelt år sklir ut
+  setTimeout(() => {
+    viewYear = target; renderYear();
+    const bar = document.querySelector('.yearbar');
+    if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({block:'start'});
+    setX(dir * w);                                               // nytt år står klar på motsatt side
+    yearBody.getBoundingClientRect();                            // tving frem posisjonen før animasjonen
+    setX(0, 300, 'cubic-bezier(.2,.8,.25,1)');                   // og sklir inn
+    setTimeout(() => { setX(0); sliding = false; }, 310);
+  }, 220);
+}
+
+document.getElementById('prevY').addEventListener('click', () => goYear(viewYear - 1, -1));
+document.getElementById('nextY').addEventListener('click', () => goYear(viewYear + 1, 1));
+document.getElementById('thisY').addEventListener('click', () => {
+  const y = fromDn(todayDn()).y; goYear(y, y > viewYear ? 1 : -1);
+});
+
+// Sveip: innholdet følger fingeren, og slippes det langt nok (eller raskt nok) bytter året
 (() => {
-  const m = document.getElementById('months'); let x0 = null, y0 = 0;
-  m.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive:true});
-  m.addEventListener('touchend', e => {
+  let x0 = null, y0 = 0, t0 = 0, dx = 0, lock = null;
+  yearBody.addEventListener('touchstart', e => {
+    if (sliding || e.touches.length > 1) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; lock = null;
+  }, {passive:true});
+  yearBody.addEventListener('touchmove', e => {
     if (x0 === null) return;
-    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      viewYear += dx < 0 ? 1 : -1; renderYear();
-      document.querySelector('.yearbar').scrollIntoView({behavior:'smooth', block:'start'});
+    dx = e.touches[0].clientX - x0;
+    const dy = e.touches[0].clientY - y0;
+    if (!lock && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (lock === 'x') setX(dx);
+  }, {passive:true});
+  const end = () => {
+    if (x0 === null) return;
+    const w = yearBody.parentElement.clientWidth, v = Math.abs(dx) / Math.max(1, Date.now() - t0);
+    const wasX = lock === 'x'; x0 = null; lock = null;
+    if (!wasX) return;
+    if (Math.abs(dx) > w * 0.22 || (v > 0.45 && Math.abs(dx) > 30)) {
+      const dir = dx < 0 ? 1 : -1; goYear(viewYear + dir, dir);
+    } else {
+      setX(0, 220, 'ease-out');                                  // for kort: fjær tilbake
     }
-  });
+  };
+  yearBody.addEventListener('touchend', end);
+  yearBody.addEventListener('touchcancel', end);
 })();
 
 // Android tilbake-knapp
