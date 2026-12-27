@@ -445,6 +445,7 @@ document.getElementById('save').addEventListener('click', () => {
   err.hidden = true;
   S = {preset:draft.preset, on:draft.on, off:draft.off, start:draft.start};
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {}
+  shareRotation();
   closeSettings(); renderAll();
 });
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSettings(); });
@@ -559,9 +560,14 @@ if (window.Android) {
   Android.checkUpdate();
 }
 
+// Gir den lagrede rotasjonen til Android-delen, som deler den med CarLink (bare i appen)
+function shareRotation(){
+  try { if (window.Android && Android.saveRotation) Android.saveRotation(S.on, S.off, S.start); } catch(e) {}
+}
+
 function renderAll(){ renderHero(); renderTrips(); renderYear(); }
 renderAll();
-if (firstRun) openSettings();
+if (firstRun) openSettings(); else shareRotation();
 
 // Oppdater når appen åpnes igjen etter midnatt
 let lastDay = todayDn();

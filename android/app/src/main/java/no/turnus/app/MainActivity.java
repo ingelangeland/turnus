@@ -122,6 +122,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String version() { return currentVersion(); }
 
+        /** Lagrer rotasjonen slik at CarLink kan lese den (se RotationProvider). */
+        @JavascriptInterface
+        public void saveRotation(int on, int off, String start) {
+            RotationStore.save(MainActivity.this, on, off, start);
+        }
+
         @JavascriptInterface
         public void checkUpdate() {
             new Thread(() -> {

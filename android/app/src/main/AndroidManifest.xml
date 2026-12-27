@@ -19,5 +19,10 @@
             </intent-filter>
         </activity>
         <receiver android:name=".InstallReceiver" android:exported="false" />
+        <!-- Bare lesing. Hvem som får svar kontrolleres i koden (pakke + signatur). -->
+        <provider
+            android:name=".RotationProvider"
+            android:authorities="no.turnus.app.rotation"
+            android:exported="true" />
     </application>
 </manifest>
